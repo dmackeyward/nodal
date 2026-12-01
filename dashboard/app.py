@@ -1,0 +1,85 @@
+"""Streamlit status page for Nodal (v1 UI).
+
+Run from the repository root:
+
+    streamlit run dashboard/app.py
+
+This is a thin view over the same SQLite database the FastAPI endpoint reads.
+When a React frontend replaces Streamlit, it will call the API instead.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+# Make `ingest` importable when Streamlit runs this file as a script.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import streamlit as st  # noqa: E402
+
+from ingest.common import get_connection  # noqa: E402
+from ingest.config import REFERENCE_NODE  # noqa: E402
+
+st.set_page_config(page_title="Nodal — NZ electricity grid", layout="wide")
+
+st.title("⚡ Nodal")
+st.caption("A personal, educational dashboard of New Zealand's electricity grid.")
+
+conn = get_connection()
+
+generation_meta = conn.execute(
+    "SELECT * FROM ingest_meta WHERE dataset = 'generation'"
+).fetchone()
+spot_meta = conn.execute("SELECT * FROM ingest_meta WHERE dataset = 'spot_price'").fetchone()
+generation_rows = conn.execute("SELECT COUNT(*) FROM generation").fetchone()[0]
+spot_rows = conn.execute("SELECT COUNT(*) FROM spot_price").fetchone()[0]
+
+col1, col2, col3 = st.columns(3)
+with col1:
+    st.metric("Generation rows", f"{generation_rows:,}")
+    st.caption(f"Last refresh: {generation_meta['last_refresh_utc'] if generation_meta else 'never'}")
+with col2:
+    latest = conn.execute(
+        """
+        SELECT trading_date, trading_period, price_nzd_per_mwh
+        FROM spot_price
+        WHERE poc_code = ?
+        ORDER BY trading_date DESC, trading_period DESC
+        LIMIT 1
+        """,
+        (REFERENCE_NODE,),
+    ).fetchone()
+    if latest:
+        st.metric(
+            f"Spot price ({REFERENCE_NODE})",
+            f"${latest['price_nzd_per_mwh']:.2f}/MWh",
+            help=f"Trading period {latest['trading_period']} on {latest['trading_date']}",
+        )
+    else:
+        st.metric(f"Spot price ({REFERENCE_NODE})", "n/a")
+with col3:
+    st.metric("Spot-price rows", f"{spot_rows:,}")
+    st.caption(f"Last refresh: {spot_meta['last_refresh_utc'] if spot_meta else 'never'}")
+
+st.divider()
+
+st.subheader("Generation by fuel (MWh, last loaded month)")
+fuel_rows = conn.execute(
+    """
+    SELECT fuel_code, ROUND(SUM(kwh) / 1000.0, 0) AS mwh
+    FROM generation
+    GROUP BY fuel_code
+    ORDER BY mwh DESC
+    """
+).fetchall()
+
+if fuel_rows:
+    st.bar_chart({row["fuel_code"]: [row["mwh"]] for row in fuel_rows})
+else:
+    st.info("No generation data yet — run `python -m ingest.generation` first.")
+
+conn.close()
+
+st.caption(
+    "Personal educational project. Not affiliated with Nodal Exchange or any energy company."
+)

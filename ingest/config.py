@@ -1,0 +1,83 @@
+"""Central configuration for the Nodal ingest pipeline.
+
+Everything here is constant for a v0 scaffold: paths, public data-source URLs,
+schema column names, and the fuel-code normalisation map. Keeping them in one
+place makes the pipeline easy to audit and easy to change when EMI's formats
+drift (which they do — see docs/data-sources.md).
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+# --- Paths ------------------------------------------------------------------
+REPO_ROOT = Path(__file__).resolve().parents[1]
+DATA_DIR = REPO_ROOT / "data"
+RAW_DIR = DATA_DIR / "raw"
+DB_PATH = DATA_DIR / "nodal.db"
+
+# --- EMI data sources (free, public, no API key) ----------------------------
+EMI_BASE = "https://www.emi.ea.govt.nz/Wholesale/Datasets"
+
+# Generation output by plant: a WIDE csv (one row per plant per day) with
+# half-hourly columns TP1..TP50, in kWh. `{period}` is formatted YYYYMM.
+GENERATION_URL_TEMPLATE = EMI_BASE + "/Generation/Generation_MD/{period}_Generation_MD.csv"
+
+# Final & interim energy (spot) prices: a LONG csv, one row per node per
+# trading period, in $/MWh. Daily files named `{date}_FinalEnergyPrices.csv`
+# (`_I` suffix while interim). `{date}` is formatted YYYYMMDD.
+FINAL_PRICES_URL = EMI_BASE + "/DispatchAndPricing/FinalEnergyPrices"
+FINAL_PRICES_FILE_TEMPLATE = "{date}_FinalEnergyPrices.csv"
+
+# --- Schema -----------------------------------------------------------------
+REQUIRED_GENERATION_COLUMNS = [
+    "Site_Code",
+    "POC_Code",
+    "Nwk_Code",
+    "Gen_Code",
+    "Fuel_Code",
+    "Tech_Code",
+    "Trading_Date",
+]
+
+REQUIRED_PRICE_COLUMNS = [
+    "TradingDate",
+    "TradingPeriod",
+    "PointOfConnection",
+    "DollarsPerMegawattHour",
+]
+
+# Generation_MD.csv always carries TP1..TP50. Only TP1..TP48 are populated on a
+# normal day (46 on NZ daylight-saving start, 50 on DST end). The trailing TP49
+# and TP50 columns are usually empty — see docs/data-sources.md.
+TRADING_PERIOD_COLUMNS = [f"TP{i}" for i in range(1, 51)]
+MAX_TRADING_PERIODS = 50
+
+# A reference grid exit point (Benmore, in the Waitaki Valley) used as a
+# convenient single-number "spot price" for the status page. Any pricing node
+# in FinalEnergyPrices.csv would work; BEN2201 is a common South Island reference.
+REFERENCE_NODE = "BEN2201"
+
+# --- Fuel-code normalisation -------------------------------------------------
+# EMI's Generation_MD.csv has drifted between wordy and abbreviated fuel codes
+# over the years (e.g. "Hydro" vs "HYD", "Geo" vs "GEO"). We canonicalise to a
+# small, human-readable set. "ELE" (electricity) is emitted by grid-scale
+# batteries (Tech_Code == "BAT").
+FUEL_CODE_ALIASES: dict[str, str] = {
+    "Coal": "Coal",
+    "Diesel": "Diesel",
+    "Gas": "Gas",
+    "Hydro": "Hydro",
+    "HYD": "Hydro",
+    "Geo": "Geothermal",
+    "GEO": "Geothermal",
+    "Solar": "Solar",
+    "SOL": "Solar",
+    "Wind": "Wind",
+    "WIN": "Wind",
+    "Wood": "Wood",
+    "ELE": "Electricity",
+}
+CANONICAL_FUEL_CODES = frozenset(FUEL_CODE_ALIASES.values())
+
+# --- HTTP --------------------------------------------------------------------
+USER_AGENT = "nodal/0.1 (personal educational project)"
