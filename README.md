@@ -1,5 +1,7 @@
 # ⚡ Nodal
 
+[![CI](https://github.com/dmackeyward/nodal/actions/workflows/ci.yml/badge.svg)](https://github.com/dmackeyward/nodal/actions/workflows/ci.yml)
+
 A personal, educational web dashboard that explores New Zealand's electricity
 grid — how power is generated, where it flows, and what it costs.
 
