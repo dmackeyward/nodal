@@ -100,6 +100,43 @@ def spot_price_for_day(
     return df.set_index("trading_period")
 
 
+def price_spread(
+    conn: sqlite3.Connection,
+    trading_date: str | None = None,
+    trading_period: int | None = None,
+) -> tuple[tuple[str, int] | None, pd.DataFrame]:
+    """Prices across all nodes for the latest (or a given) trading period.
+
+    Returns `((trading_date, trading_period), dataframe)` where the dataframe is
+    sorted by price. This is the "one market, many prices" view that gives the
+    project its name.
+    """
+    if trading_date is None or trading_period is None:
+        row = conn.execute(
+            """
+            SELECT trading_date, trading_period
+            FROM spot_price
+            ORDER BY trading_date DESC, trading_period DESC
+            LIMIT 1
+            """
+        ).fetchone()
+        if row is None:
+            return None, pd.DataFrame(columns=["poc_code", "price_nzd_per_mwh"])
+        trading_date, trading_period = row["trading_date"], row["trading_period"]
+
+    df = _read_sql(
+        conn,
+        """
+        SELECT poc_code, price_nzd_per_mwh
+        FROM spot_price
+        WHERE trading_date = ? AND trading_period = ?
+        ORDER BY price_nzd_per_mwh
+        """,
+        (trading_date, trading_period),
+    )
+    return (trading_date, trading_period), df
+
+
 def available_dates(conn: sqlite3.Connection, table: str = "generation") -> list[str]:
     """Sorted list of distinct dates in a table (for a day picker)."""
     rows = _read_sql(

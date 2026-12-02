@@ -8,6 +8,7 @@ from analysis.metrics import (
     daily_demand,
     daily_generation_by_fuel,
     generation_demand_half_hourly,
+    price_spread,
     spot_price_for_day,
 )
 from ingest.common import get_connection
@@ -90,3 +91,16 @@ def test_spot_price_for_day(conn):
 def test_available_dates(conn):
     assert available_dates(conn, "generation") == ["2026-10-01"]
     assert available_dates(conn, "spot_price") == ["2026-10-01"]
+
+
+def test_price_spread_latest_period(conn):
+    (td, tp), df = price_spread(conn)
+    assert (td, tp) == ("2026-10-01", 2)  # TP2 is the latest in the fixture
+    assert len(df) == 1
+    assert df.iloc[0]["price_nzd_per_mwh"] == 30.0
+
+
+def test_price_spread_explicit_period(conn):
+    (td, tp), df = price_spread(conn, "2026-10-01", 1)
+    assert (td, tp) == ("2026-10-01", 1)
+    assert df.iloc[0]["price_nzd_per_mwh"] == 25.0

@@ -12,9 +12,10 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-# Make `ingest` importable when Streamlit runs this file as a script.
+# Make `ingest`/`analysis` importable when Streamlit runs this file as a script.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
 from analysis.metrics import (  # noqa: E402
@@ -22,6 +23,7 @@ from analysis.metrics import (  # noqa: E402
     daily_demand,
     daily_generation_by_fuel,
     generation_demand_half_hourly,
+    price_spread,
     spot_price_for_day,
 )
 from ingest.common import get_connection  # noqa: E402
@@ -154,6 +156,18 @@ if spot_dates:
     if not sp.empty:
         st.markdown(f"**Spot price over the day ({REFERENCE_NODE}, $/MWh)**")
         st.line_chart(sp)
+
+period_key, spread = price_spread(conn)
+if period_key and not spread.empty:
+    td, tp = period_key
+    lo = spread["price_nzd_per_mwh"].min()
+    med = spread["price_nzd_per_mwh"].median()
+    hi = spread["price_nzd_per_mwh"].max()
+    st.markdown(f"**Spot prices across nodes** ({td} TP{tp})")
+    st.caption(f"{len(spread)} nodes — min ${lo:.2f} · median ${med:.2f} · max ${hi:.2f}")
+    hist = pd.cut(spread["price_nzd_per_mwh"], bins=15).value_counts().sort_index()
+    hist.index = hist.index.astype(str)
+    st.bar_chart(hist)
 
 conn.close()
 
