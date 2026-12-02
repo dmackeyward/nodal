@@ -11,7 +11,7 @@ import sqlite3
 
 import pandas as pd
 
-from ingest.config import REFERENCE_NODE
+from ingest.config import HVDC_SOUTH, REFERENCE_NODE
 
 
 def _read_sql(conn: sqlite3.Connection, sql: str, params: tuple = ()) -> pd.DataFrame:
@@ -135,6 +135,50 @@ def price_spread(
         (trading_date, trading_period),
     )
     return (trading_date, trading_period), df
+
+
+def hvdc_net_flow_half_hourly(
+    conn: sqlite3.Connection, trading_date: str
+) -> pd.DataFrame:
+    """Net HVDC flow (MWh) for a single date; positive = south -> north."""
+    df = _read_sql(
+        conn,
+        f"""
+        SELECT period_start,
+               SUM(CASE
+                     WHEN poc_code = '{HVDC_SOUTH}' AND flow_direction = 'X' THEN kwh
+                     WHEN poc_code = '{HVDC_SOUTH}' AND flow_direction = 'I' THEN -kwh
+                     ELSE 0
+                   END) / 1000.0 AS hvdc_mwh
+        FROM hvdc_flows
+        WHERE trading_date = ?
+        GROUP BY period_start
+        ORDER BY period_start
+        """,
+        (trading_date,),
+    )
+    df["period_start"] = pd.to_datetime(df["period_start"])
+    return df.set_index("period_start")
+
+
+def hvdc_net_flow_daily(conn: sqlite3.Connection) -> pd.DataFrame:
+    """Daily net HVDC flow (MWh); positive = south -> north."""
+    df = _read_sql(
+        conn,
+        f"""
+        SELECT trading_date,
+               SUM(CASE
+                     WHEN poc_code = '{HVDC_SOUTH}' AND flow_direction = 'X' THEN kwh
+                     WHEN poc_code = '{HVDC_SOUTH}' AND flow_direction = 'I' THEN -kwh
+                     ELSE 0
+                   END) / 1000.0 AS hvdc_mwh
+        FROM hvdc_flows
+        GROUP BY trading_date
+        ORDER BY trading_date
+        """,
+    )
+    df["trading_date"] = pd.to_datetime(df["trading_date"])
+    return df.set_index("trading_date")
 
 
 def available_dates(conn: sqlite3.Connection, table: str = "generation") -> list[str]:

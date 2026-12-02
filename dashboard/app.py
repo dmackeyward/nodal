@@ -23,6 +23,8 @@ from analysis.metrics import (  # noqa: E402
     daily_demand,
     daily_generation_by_fuel,
     generation_demand_half_hourly,
+    hvdc_net_flow_daily,
+    hvdc_net_flow_half_hourly,
     price_spread,
     spot_price_for_day,
 )
@@ -136,6 +138,10 @@ if gen_dates:
     if not gd.empty:
         st.markdown("**Generation vs demand (half-hourly, MWh)**")
         st.line_chart(gd[["generation_mwh", "demand_mwh"]])
+    hv = hvdc_net_flow_half_hourly(conn, day)
+    if not hv.empty:
+        st.markdown("**HVDC flow (south → north, MWh)**")
+        st.line_chart(hv)
 else:
     st.info("No generation data yet — run `python -m ingest.generation` first.")
 
@@ -148,6 +154,11 @@ dem_daily = daily_demand(conn)
 if not dem_daily.empty:
     st.markdown("**Daily demand (MWh)**")
     st.line_chart(dem_daily)
+
+hvd = hvdc_net_flow_daily(conn)
+if not hvd.empty:
+    st.markdown("**Daily HVDC flow (south → north, MWh)**")
+    st.line_chart(hvd)
 
 spot_dates = available_dates(conn, "spot_price")
 if spot_dates:

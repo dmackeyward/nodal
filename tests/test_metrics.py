@@ -8,6 +8,8 @@ from analysis.metrics import (
     daily_demand,
     daily_generation_by_fuel,
     generation_demand_half_hourly,
+    hvdc_net_flow_daily,
+    hvdc_net_flow_half_hourly,
     price_spread,
     spot_price_for_day,
 )
@@ -50,6 +52,18 @@ def conn(tmp_path):
         [
             ("2026-10-01", 1, "BEN2201", 25.0),
             ("2026-10-01", 2, "BEN2201", 30.0),
+        ],
+    )
+    c.executemany(
+        """
+        INSERT INTO hvdc_flows (trading_date, trading_period, period_start, poc_code, flow_direction, kwh)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        [
+            ("2026-10-01", 1, "2026-10-01 00:00:00", "BEN2201", "X", 600.0),
+            ("2026-10-01", 1, "2026-10-01 00:00:00", "BEN2201", "I", 50.0),
+            ("2026-10-01", 2, "2026-10-01 00:30:00", "BEN2201", "X", 700.0),
+            ("2026-10-01", 2, "2026-10-01 00:30:00", "BEN2201", "I", 0.0),
         ],
     )
     c.commit()
@@ -104,3 +118,15 @@ def test_price_spread_explicit_period(conn):
     (td, tp), df = price_spread(conn, "2026-10-01", 1)
     assert (td, tp) == ("2026-10-01", 1)
     assert df.iloc[0]["price_nzd_per_mwh"] == 25.0
+
+
+def test_hvdc_net_flow_half_hourly(conn):
+    df = hvdc_net_flow_half_hourly(conn, "2026-10-01")
+    # TP1: 600 - 50 = 550 kWh = 0.55 MWh; TP2: 700 - 0 = 0.70 MWh
+    assert df.iloc[0]["hvdc_mwh"] == 0.55
+    assert df.iloc[1]["hvdc_mwh"] == 0.70
+
+
+def test_hvdc_net_flow_daily(conn):
+    df = hvdc_net_flow_daily(conn)
+    assert df.iloc[0]["hvdc_mwh"] == 1.25  # 0.55 + 0.70

@@ -35,6 +35,12 @@ FINAL_PRICES_FILE_TEMPLATE = "{date}_FinalEnergyPrices.csv"
 # injected *into* the grid. See docs/data-sources.md.
 DEMAND_URL_TEMPLATE = EMI_BASE + "/Metered_data/Grid_export/{period}_Grid_export.csv"
 
+# HVDC link flow (Benmore BEN2201 <-> Haywards HAY2201): wide CSV, TP1..TP50
+# (kWh). `{period}` is YYYYMM. Note the lowercase "flows" in the filename.
+HVDC_URL_TEMPLATE = EMI_BASE + "/Metered_data/HVDC_Flows/{period}_HVDC_flows.csv"
+HVDC_SOUTH = "BEN2201"  # South Island end of the link
+HVDC_NORTH = "HAY2201"  # North Island end of the link
+
 # Network supply points (NSP) table: maps every POC code to its island, zone,
 # and network reporting region. Published as a daily snapshot; `{date}` is
 # formatted YYYYMMDD, e.g. 20261201.
@@ -78,6 +84,8 @@ REQUIRED_NSP_COLUMNS = [
     "Zone",
     "Network reporting region",
 ]
+
+REQUIRED_HVDC_COLUMNS = ["POC", "Flow_Direction", "Trading_Date"]
 
 # Generation_MD.csv always carries TP1..TP50. Only TP1..TP48 are populated on a
 # normal day (46 on NZ daylight-saving start, 50 on DST end). The trailing TP49

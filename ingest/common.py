@@ -82,6 +82,19 @@ CREATE TABLE IF NOT EXISTS poc_mapping (
     region TEXT
 );
 
+-- HVDC link flow (Benmore <-> Haywards): one row per (end, direction, period).
+-- flow_direction 'X' is export *from* the grid at that end, 'I' is import.
+CREATE TABLE IF NOT EXISTS hvdc_flows (
+    id INTEGER PRIMARY KEY,
+    trading_date TEXT NOT NULL,
+    trading_period INTEGER NOT NULL,
+    period_start TEXT NOT NULL,
+    poc_code TEXT NOT NULL,       -- BEN2201 (south) or HAY2201 (north)
+    flow_direction TEXT NOT NULL, -- 'I' or 'X'
+    kwh REAL NOT NULL,
+    UNIQUE (trading_date, trading_period, poc_code, flow_direction)
+);
+
 -- Bookkeeping so the dashboard/API can show "last refresh" and "rows loaded".
 CREATE TABLE IF NOT EXISTS ingest_meta (
     dataset TEXT PRIMARY KEY,

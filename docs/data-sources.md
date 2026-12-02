@@ -123,6 +123,18 @@ masquerading as "demand". Demand is sourced from **`Grid_export`**.
 - Same half-hourly / daylight-saving behaviour as generation (48/46/50 periods),
   so the demand validator reuses the shared period-count check.
 
+### HVDC flows (same metered-data family)
+
+**Source:** `https://www.emi.ea.govt.nz/Wholesale/Datasets/Metered_data/HVDC_Flows/{YYYYMM}_HVDC_flows.csv`
+(note the lowercase `flows` — the capital-F URL 404s).
+
+- Two ends: `BEN2201` (Benmore, South Island) and `HAY2201` (Haywards, North
+  Island), one row per end per direction per day.
+- For Oct 2026: Benmore **exported 502.6 GWh** north while Haywards **imported
+  480.4 GWh** — the ~22 GWh gap is the DC link's transmission loss.
+- Net south→north flow = `BEN2201` export minus `BEN2201` import; the dashboard
+  plots it daily and half-hourly.
+
 ## 4. Electricity Authority EMI — network supply points (NSP) table
 
 **Source:** `https://www.emi.ea.govt.nz/Wholesale/Datasets/MappingsAndGeospatial/NetworkSupplyPointsTable/{YYYYMMDD}_NetworkSupplyPointsTable.csv`
@@ -173,5 +185,6 @@ Free, public, no API key. A daily snapshot mapping every network supply point
 - EMI generation by plant: <https://www.emi.ea.govt.nz/Wholesale/Datasets/Generation/Generation_MD>
 - EMI final energy prices: <https://www.emi.ea.govt.nz/Wholesale/Datasets/DispatchAndPricing/FinalEnergyPrices>
 - EMI grid export (demand): <https://www.emi.ea.govt.nz/Wholesale/Datasets/Metered_data/Grid_export>
+- EMI HVDC flows: <https://www.emi.ea.govt.nz/Wholesale/Datasets/Metered_data/HVDC_Flows>
 - EMI network supply points (NSP) table: <https://www.emi.ea.govt.nz/Wholesale/Datasets/MappingsAndGeospatial/NetworkSupplyPointsTable>
 - EM6 integration guide (PDF): <https://www.ems.co.nz/documents/810/Em6_API_Integration_Guide_1.19.pdf>
