@@ -131,6 +131,10 @@ make dashboard    # Streamlit
 - **Clean engineering** — type hints, a pure validation module, idempotent
   loads, and an API/view separation that leaves room to grow.
 
+Deeper reflection and interview-prep notes:
+[`docs/learning-notes.md`](docs/learning-notes.md). A guided data walkthrough:
+[`notebooks/01_explore_data.ipynb`](notebooks/01_explore_data.ipynb).
+
 ## Roadmap
 
 - [x] Demand (grid load) data from EMI
