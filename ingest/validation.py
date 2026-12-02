@@ -179,8 +179,52 @@ def validate_generation_records(records: Iterable[Mapping]) -> ValidationReport:
             example=fuel,
         )
 
-    # Per-day trading-period count (DST-aware). A completed month should match
-    # exactly; a mismatch usually means truncated or malformed data.
+    _add_day_period_count_issues(periods_by_day, report)
+    return report
+
+
+def validate_demand_records(records: Iterable[Mapping]) -> ValidationReport:
+    """Validate normalised demand (grid import) records.
+
+    Each record must have: trading_date (str), trading_period (int),
+    kwh (float). Demand has no fuel dimension, but the same time-series
+    invariants as generation apply (non-negative kWh, valid trading periods,
+    DST-aware day lengths).
+    """
+    report = ValidationReport()
+    periods_by_day: dict[str, set[int]] = defaultdict(set)
+
+    for rec in records:
+        td = rec["trading_date"]
+        tp = rec["trading_period"]
+        kwh = rec["kwh"]
+
+        if not is_valid_kwh(kwh):
+            report.add(
+                "error",
+                "negative_kwh",
+                f"Negative or missing kWh on {td} TP{tp}",
+                example=f"{rec.get('poc_code', '?')} = {kwh}",
+            )
+
+        if not is_valid_trading_period(tp):
+            report.add(
+                "error",
+                "bad_trading_period",
+                f"Trading period {tp} outside 1..{MAX_TRADING_PERIODS}",
+                example=str(tp),
+            )
+
+        periods_by_day[td].add(tp)
+
+    _add_day_period_count_issues(periods_by_day, report)
+    return report
+
+
+def _add_day_period_count_issues(
+    periods_by_day: dict[str, set[int]], report: ValidationReport
+) -> None:
+    """Flag days whose trading-period count doesn't match the DST-aware count."""
     for td in sorted(periods_by_day):
         try:
             d = date.fromisoformat(td)
@@ -195,8 +239,6 @@ def validate_generation_records(records: Iterable[Mapping]) -> ValidationReport:
                 f"{td} has {len(periods_by_day[td])} periods, expected {expected}",
                 example=td,
             )
-
-    return report
 
 
 def validate_price_records(records: Iterable[Mapping]) -> ValidationReport:

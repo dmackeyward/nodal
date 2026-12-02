@@ -3,10 +3,28 @@ from __future__ import annotations
 
 import sqlite3
 import urllib.request
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from ingest.config import DB_PATH, USER_AGENT
+
+
+def month_before(d: date) -> tuple[int, int]:
+    """The most recent completed calendar month, as (year, month)."""
+    if d.month == 1:
+        return d.year - 1, 12
+    return d.year, d.month - 1
+
+
+def period_start(trading_date: str, trading_period: int) -> str:
+    """Naive NZ wall-clock start of a trading period.
+
+    Trading period N starts at (N - 1) * 30 minutes past midnight. This is a
+    naive wall-clock time that ignores the daylight-saving 46/50-period days —
+    see docs/data-sources.md for the caveat.
+    """
+    base = datetime.fromisoformat(trading_date)
+    return (base + timedelta(minutes=30 * (trading_period - 1))).isoformat(sep=" ")
 
 
 SCHEMA = """
@@ -37,6 +55,22 @@ CREATE TABLE IF NOT EXISTS spot_price (
     poc_code TEXT NOT NULL,
     price_nzd_per_mwh REAL NOT NULL,
     UNIQUE (trading_date, trading_period, poc_code)
+);
+
+-- Grid import (demand/load): one row per (point of connection, trading
+-- period), kWh per period. `generation_type` (GD/GG/GN) and `trader` are
+-- preserved as informative metadata.
+CREATE TABLE IF NOT EXISTS demand (
+    id INTEGER PRIMARY KEY,
+    trading_date TEXT NOT NULL,
+    trading_period INTEGER NOT NULL,
+    period_start TEXT NOT NULL,   -- naive NZ wall-clock start (see docs)
+    poc_code TEXT NOT NULL,
+    nwk_code TEXT,
+    generation_type TEXT,
+    trader TEXT,
+    kwh REAL NOT NULL,
+    UNIQUE (trading_date, trading_period, poc_code, nwk_code)
 );
 
 -- Bookkeeping so the dashboard/API can show "last refresh" and "rows loaded".

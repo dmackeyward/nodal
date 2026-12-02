@@ -83,7 +83,33 @@ Free, public, no API key. One file per day.
 - There is no "one" spot price: the price differs per node. `BEN2201` (Benmore)
   is used as the reference node for the status page's single-number readout.
 
-## 3. EM6 — live spot prices & carbon (JSON feed)
+## 3. Electricity Authority EMI — grid import (demand)
+
+**Source:** `https://www.emi.ea.govt.nz/Wholesale/Datasets/Metered_data/Grid_import/{YYYYMM}_Grid_import.csv`
+
+Free, public, no API key. One monthly file per `YYYYMM` — the demand/load
+counterpart to the generation dataset.
+
+### Format
+
+- **Wide CSV**, 58 columns: `POC, Nwk_Code, Generation_Type, Trader,
+  Unit_Measure, Flow_Direction, Status, Trading_Date, TP1 … TP50`.
+- One row per **point of connection per day**, with half-hourly **kWh** values.
+- `Flow_Direction` is `I` (import) throughout; `Status` is `F` (final);
+  `Unit_Measure` is `kWh`.
+- `Generation_Type` classifies the metering — observed values `GD`, `GG`, `GN`
+  (grid direct / grid generation / grid network) — and `Trader` is the
+  participant code (12 distinct in a recent month).
+
+### Quirks
+
+- The natural key `(Trading_Date, POC, Nwk_Code)` is **unique** in practice, so
+  the `demand` table uses it (plus `trading_period`) and keeps `Generation_Type`
+  and `Trader` as informative metadata.
+- Same half-hourly / daylight-saving behaviour as generation (48/46/50 periods),
+  so the demand validator reuses the shared period-count check.
+
+## 4. EM6 — live spot prices & carbon (JSON feed)
 
 **Source:** `https://api.em6.co.nz/ords/em6/data_api`
 
@@ -102,4 +128,5 @@ Free, public, no API key. One file per day.
 - EMI datasets index: <https://www.emi.ea.govt.nz/Wholesale/Datasets>
 - EMI generation by plant: <https://www.emi.ea.govt.nz/Wholesale/Datasets/Generation/Generation_MD>
 - EMI final energy prices: <https://www.emi.ea.govt.nz/Wholesale/Datasets/DispatchAndPricing/FinalEnergyPrices>
+- EMI grid import (demand): <https://www.emi.ea.govt.nz/Wholesale/Datasets/Metered_data/Grid_import>
 - EM6 integration guide (PDF): <https://www.ems.co.nz/documents/810/Em6_API_Integration_Guide_1.19.pdf>

@@ -16,10 +16,10 @@ import argparse
 import csv
 import sys
 import urllib.error
-from datetime import date, datetime, timedelta
+from datetime import date
 from pathlib import Path
 
-from ingest.common import download, get_connection, upsert_meta
+from ingest.common import download, get_connection, month_before, period_start, upsert_meta
 from ingest.config import (
     DB_PATH,
     GENERATION_URL_TEMPLATE,
@@ -34,26 +34,8 @@ from ingest.validation import (
 )
 
 
-def month_before(d: date) -> tuple[int, int]:
-    """The most recent completed calendar month, as (year, month)."""
-    if d.month == 1:
-        return d.year - 1, 12
-    return d.year, d.month - 1
-
-
 def build_url(year: int, month: int) -> str:
     return GENERATION_URL_TEMPLATE.format(period=f"{year:04d}{month:02d}")
-
-
-def period_start(trading_date: str, trading_period: int) -> str:
-    """Naive NZ wall-clock start of a trading period.
-
-    Trading period N starts at (N - 1) * 30 minutes past midnight. This is a
-    naive wall-clock time that ignores the daylight-saving 46/50-period days —
-    see docs/data-sources.md for the caveat.
-    """
-    base = datetime.fromisoformat(trading_date)
-    return (base + timedelta(minutes=30 * (trading_period - 1))).isoformat(sep=" ")
 
 
 def normalise(raw_rows: list[dict]) -> list[dict]:

@@ -31,14 +31,22 @@ generation_meta = conn.execute(
     "SELECT * FROM ingest_meta WHERE dataset = 'generation'"
 ).fetchone()
 spot_meta = conn.execute("SELECT * FROM ingest_meta WHERE dataset = 'spot_price'").fetchone()
+demand_meta = conn.execute("SELECT * FROM ingest_meta WHERE dataset = 'demand'").fetchone()
 generation_rows = conn.execute("SELECT COUNT(*) FROM generation").fetchone()[0]
 spot_rows = conn.execute("SELECT COUNT(*) FROM spot_price").fetchone()[0]
+demand_rows = conn.execute("SELECT COUNT(*) FROM demand").fetchone()[0]
+demand_mwh = conn.execute(
+    "SELECT ROUND(SUM(kwh) / 1000.0, 0) FROM demand"
+).fetchone()[0] or 0
 
-col1, col2, col3 = st.columns(3)
+col1, col2, col3, col4 = st.columns(4)
 with col1:
     st.metric("Generation rows", f"{generation_rows:,}")
     st.caption(f"Last refresh: {generation_meta['last_refresh_utc'] if generation_meta else 'never'}")
 with col2:
+    st.metric("Grid demand", f"{demand_mwh:,.0f} MWh", help=f"{demand_rows:,} demand records")
+    st.caption(f"Last refresh: {demand_meta['last_refresh_utc'] if demand_meta else 'never'}")
+with col3:
     latest = conn.execute(
         """
         SELECT trading_date, trading_period, price_nzd_per_mwh
@@ -57,7 +65,7 @@ with col2:
         )
     else:
         st.metric(f"Spot price ({REFERENCE_NODE})", "n/a")
-with col3:
+with col4:
     st.metric("Spot-price rows", f"{spot_rows:,}")
     st.caption(f"Last refresh: {spot_meta['last_refresh_utc'] if spot_meta else 'never'}")
 

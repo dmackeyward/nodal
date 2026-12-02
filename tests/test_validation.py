@@ -10,6 +10,7 @@ from ingest.validation import (
     missing_columns,
     normalise_fuel_code,
     unknown_fuel_codes,
+    validate_demand_records,
     validate_generation_records,
     validate_price_records,
 )
@@ -144,3 +145,35 @@ def test_price_records_bad_period_is_error():
     report = validate_price_records([_price_record(tp=0)])
     assert not report.ok
     assert any(i.code == "bad_trading_period" for i in report.issues)
+
+
+# --- demand validation -------------------------------------------------------
+
+
+def _demand_record(trading_date="2026-08-15", tp=1, kwh=100.0):
+    return {"trading_date": trading_date, "trading_period": tp, "kwh": kwh}
+
+
+def test_demand_records_clean_full_day_is_ok():
+    records = [_demand_record(tp=tp) for tp in range(1, 49)]
+    report = validate_demand_records(records)
+    assert report.ok
+    assert report.issues == []
+
+
+def test_demand_records_negative_kwh_is_error():
+    report = validate_demand_records([_demand_record(kwh=-1.0)])
+    assert not report.ok
+    assert any(i.code == "negative_kwh" and i.severity == "error" for i in report.issues)
+
+
+def test_demand_records_bad_period_is_error():
+    report = validate_demand_records([_demand_record(tp=51)])
+    assert not report.ok
+    assert any(i.code == "bad_trading_period" for i in report.issues)
+
+
+def test_demand_records_wrong_day_period_count_is_warning():
+    report = validate_demand_records([_demand_record(trading_date="2026-08-15", tp=1)])
+    assert report.ok
+    assert any(i.code == "unexpected_period_count" for i in report.issues)

@@ -28,6 +28,11 @@ GENERATION_URL_TEMPLATE = EMI_BASE + "/Generation/Generation_MD/{period}_Generat
 FINAL_PRICES_URL = EMI_BASE + "/DispatchAndPricing/FinalEnergyPrices"
 FINAL_PRICES_FILE_TEMPLATE = "{date}_FinalEnergyPrices.csv"
 
+# Grid import (demand/load) by point of connection: a WIDE csv, TP1..TP50
+# (kWh). `{period}` is formatted YYYYMM, e.g. 202610. This is the "how much
+# electricity is being drawn from the grid" counterpart to generation.
+DEMAND_URL_TEMPLATE = EMI_BASE + "/Metered_data/Grid_import/{period}_Grid_import.csv"
+
 # --- Schema -----------------------------------------------------------------
 REQUIRED_GENERATION_COLUMNS = [
     "Site_Code",
@@ -44,6 +49,14 @@ REQUIRED_PRICE_COLUMNS = [
     "TradingPeriod",
     "PointOfConnection",
     "DollarsPerMegawattHour",
+]
+
+REQUIRED_DEMAND_COLUMNS = [
+    "POC",
+    "Nwk_Code",
+    "Generation_Type",
+    "Trader",
+    "Trading_Date",
 ]
 
 # Generation_MD.csv always carries TP1..TP50. Only TP1..TP48 are populated on a

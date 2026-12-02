@@ -74,6 +74,7 @@ def status() -> dict:
     try:
         generation_meta = _meta(conn, "generation")
         spot_meta = _meta(conn, "spot_price")
+        demand_meta = _meta(conn, "demand")
 
         total_rows = conn.execute("SELECT COUNT(*) FROM generation").fetchone()[0]
         fuel_totals = {
@@ -88,12 +89,22 @@ def status() -> dict:
             )
         }
 
+        demand_rows = conn.execute("SELECT COUNT(*) FROM demand").fetchone()[0]
+        demand_mwh = conn.execute(
+            "SELECT ROUND(SUM(kwh) / 1000.0, 1) FROM demand"
+        ).fetchone()[0]
+
         return {
             "server_time_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "generation": {
                 **generation_meta,
                 "total_rows_in_db": total_rows,
                 "fuel_totals_mwh": fuel_totals,
+            },
+            "demand": {
+                **demand_meta,
+                "total_rows_in_db": demand_rows,
+                "total_mwh": demand_mwh,
             },
             "spot_price": {
                 **spot_meta,
