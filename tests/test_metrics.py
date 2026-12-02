@@ -1,0 +1,92 @@
+"""Tests for analysis/metrics.py against a small fixture database."""
+from __future__ import annotations
+
+import pytest
+
+from analysis.metrics import (
+    available_dates,
+    daily_demand,
+    daily_generation_by_fuel,
+    generation_demand_half_hourly,
+    spot_price_for_day,
+)
+from ingest.common import get_connection
+
+
+@pytest.fixture
+def conn(tmp_path):
+    c = get_connection(tmp_path / "test.db")
+
+    c.executemany(
+        """
+        INSERT INTO generation
+            (trading_date, trading_period, period_start, site_code, poc_code,
+             nwk_code, gen_code, fuel_code, tech_code, kwh)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        [
+            ("2026-10-01", 1, "2026-10-01 00:00:00", "A", "A2201", "N", "g1", "Hydro", "Hydro", 1000.0),
+            ("2026-10-01", 2, "2026-10-01 00:30:00", "A", "A2201", "N", "g1", "Hydro", "Hydro", 2000.0),
+            ("2026-10-01", 1, "2026-10-01 00:00:00", "B", "B2201", "N", "g2", "Wind", "Wind", 500.0),
+            ("2026-10-01", 2, "2026-10-01 00:30:00", "B", "B2201", "N", "g2", "Wind", "Wind", 500.0),
+        ],
+    )
+    c.executemany(
+        """
+        INSERT INTO demand (trading_date, trading_period, period_start, poc_code, nwk_code, kwh)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        [
+            ("2026-10-01", 1, "2026-10-01 00:00:00", "C1101", "N", 3000.0),
+            ("2026-10-01", 2, "2026-10-01 00:30:00", "C1101", "N", 4000.0),
+        ],
+    )
+    c.executemany(
+        """
+        INSERT INTO spot_price (trading_date, trading_period, poc_code, price_nzd_per_mwh)
+        VALUES (?, ?, ?, ?)
+        """,
+        [
+            ("2026-10-01", 1, "BEN2201", 25.0),
+            ("2026-10-01", 2, "BEN2201", 30.0),
+        ],
+    )
+    c.commit()
+    yield c
+    c.close()
+
+
+def test_generation_demand_half_hourly(conn):
+    df = generation_demand_half_hourly(conn, "2026-10-01")
+    assert list(df.columns) == ["generation_mwh", "demand_mwh"]
+    assert len(df) == 2
+    # TP1: generation 1000 + 500 = 1500 kWh = 1.5 MWh; demand 3000 kWh = 3.0 MWh
+    assert df.iloc[0]["generation_mwh"] == 1.5
+    assert df.iloc[0]["demand_mwh"] == 3.0
+    # TP2: generation 2000 + 500 = 2.5 MWh; demand 4.0 MWh
+    assert df.iloc[1]["generation_mwh"] == 2.5
+    assert df.iloc[1]["demand_mwh"] == 4.0
+
+
+def test_daily_generation_by_fuel(conn):
+    df = daily_generation_by_fuel(conn)
+    assert set(df.columns) == {"Hydro", "Wind"}
+    assert len(df) == 1  # one day
+    assert df.iloc[0]["Hydro"] == 3.0  # 3000 kWh
+    assert df.iloc[0]["Wind"] == 1.0  # 1000 kWh
+
+
+def test_daily_demand(conn):
+    df = daily_demand(conn)
+    assert df.iloc[0]["demand_mwh"] == 7.0  # 3000 + 4000 kWh
+
+
+def test_spot_price_for_day(conn):
+    df = spot_price_for_day(conn, "2026-10-01")
+    assert df.loc[1, "price_nzd_per_mwh"] == 25.0
+    assert df.loc[2, "price_nzd_per_mwh"] == 30.0
+
+
+def test_available_dates(conn):
+    assert available_dates(conn, "generation") == ["2026-10-01"]
+    assert available_dates(conn, "spot_price") == ["2026-10-01"]

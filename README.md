@@ -37,6 +37,7 @@ node — is the heart of how NZ's grid works, and the heart of this project.
 | Language   | Python 3.11+                  | one language end-to-end                                    |
 | Storage    | SQLite (stdlib `sqlite3`)     | zero-config, perfect for a single-user dashboard           |
 | Pipeline   | stdlib `csv` + `urllib`       | no heavy data frameworks for v0                            |
+| Analysis   | pandas                        | chart-ready time-series aggregations (shared by UI + API)  |
 | API        | FastAPI                       | clean JSON contract a future frontend can consume          |
 | Dashboard  | Streamlit (v1)                | fastest path to a responsive, mobile-friendly UI           |
 | Tests      | pytest                        | validates the QA-focused validation layer                  |
@@ -56,6 +57,7 @@ nodal/
 │   ├── spot.py       # EMI final prices CSV → SQLite
 │   └── mapping.py    # EMI NSP table → POC → island/zone/region
 ├── api/              # FastAPI — the stable JSON contract
+├── analysis/         # chart-ready aggregations (pandas, shared by UI + API)
 ├── dashboard/        # Streamlit v1 UI (replaceable by React later)
 ├── notebooks/        # exploratory work (Jupyter optional)
 ├── docs/             # data-source quirks & schema notes
@@ -131,9 +133,10 @@ make dashboard    # Streamlit
 - [x] Demand (grid load) data from EMI
 - [x] CI (GitHub Actions) running the tests
 - [x] Grid-zone / region mapping from EMI
+- [x] Time-series charts
 - [ ] Live EM6 spot + carbon feed (currently auth-gated — see docs)
+- [ ] Node-level price maps
 - [ ] React frontend consuming the FastAPI contract
-- [ ] Time-series charts and node-level price maps
 
 ## Data sources
 

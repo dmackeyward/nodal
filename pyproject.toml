@@ -12,6 +12,7 @@ dependencies = [
     "fastapi>=0.110,<1.0",
     "uvicorn>=0.29,<1.0",
     "streamlit>=1.35,<2.0",
+    "pandas>=2.1,<3.0",
 ]
 
 [project.optional-dependencies]
@@ -20,7 +21,7 @@ dev = [
 ]
 
 [tool.setuptools]
-packages = ["ingest", "api", "dashboard"]
+packages = ["ingest", "api", "dashboard", "analysis"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

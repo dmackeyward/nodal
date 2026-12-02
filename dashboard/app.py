@@ -17,6 +17,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import streamlit as st  # noqa: E402
 
+from analysis.metrics import (  # noqa: E402
+    available_dates,
+    daily_demand,
+    daily_generation_by_fuel,
+    generation_demand_half_hourly,
+    spot_price_for_day,
+)
 from ingest.common import get_connection  # noqa: E402
 from ingest.config import REFERENCE_NODE  # noqa: E402
 
@@ -117,6 +124,36 @@ if island_gen or island_dem:
     st.markdown(table)
 else:
     st.info("No region mapping yet — run `python -m ingest.mapping` first.")
+
+st.subheader("Time series")
+
+gen_dates = available_dates(conn, "generation")
+if gen_dates:
+    day = st.selectbox("Day (generation & demand)", gen_dates, index=len(gen_dates) - 1)
+    gd = generation_demand_half_hourly(conn, day)
+    if not gd.empty:
+        st.markdown("**Generation vs demand (half-hourly, MWh)**")
+        st.line_chart(gd[["generation_mwh", "demand_mwh"]])
+else:
+    st.info("No generation data yet — run `python -m ingest.generation` first.")
+
+fuel_daily = daily_generation_by_fuel(conn)
+if not fuel_daily.empty:
+    st.markdown("**Daily generation by fuel (MWh)**")
+    st.area_chart(fuel_daily)
+
+dem_daily = daily_demand(conn)
+if not dem_daily.empty:
+    st.markdown("**Daily demand (MWh)**")
+    st.line_chart(dem_daily)
+
+spot_dates = available_dates(conn, "spot_price")
+if spot_dates:
+    spot_day = st.selectbox("Day (spot price)", spot_dates, index=len(spot_dates) - 1)
+    sp = spot_price_for_day(conn, spot_day)
+    if not sp.empty:
+        st.markdown(f"**Spot price over the day ({REFERENCE_NODE}, $/MWh)**")
+        st.line_chart(sp)
 
 conn.close()
 
