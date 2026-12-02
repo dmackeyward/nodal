@@ -21,7 +21,7 @@ node — is the heart of how NZ's grid works, and the heart of this project.
 ## What it does (v0)
 
 - **Ingests** the Electricity Authority's public *generation by plant*,
-  *grid import (demand)*, and *final energy (spot) prices* datasets into a
+  *grid offtake (demand)*, and *final energy (spot) prices* datasets into a
   local SQLite database.
 - **Validates** every load with a QA-first pipeline (negative kWh, unknown fuel
   codes, trading-period counts, daylight-saving edge cases).
@@ -52,8 +52,9 @@ nodal/
 │   ├── validation.py # pure, I/O-free validation (unit-tested)
 │   ├── common.py     # SQLite schema + shared helpers
 │   ├── generation.py # EMI generation CSV → SQLite (primary ingest)
-│   ├── demand.py     # EMI grid import (demand) CSV → SQLite
-│   └── spot.py       # EMI final prices CSV → SQLite
+│   ├── demand.py     # EMI grid export (demand) CSV → SQLite
+│   ├── spot.py       # EMI final prices CSV → SQLite
+│   └── mapping.py    # EMI NSP table → POC → island/zone/region
 ├── api/              # FastAPI — the stable JSON contract
 ├── dashboard/        # Streamlit v1 UI (replaceable by React later)
 ├── notebooks/        # exploratory work (Jupyter optional)
@@ -83,9 +84,10 @@ pip install -r requirements.txt
 #   ... or, for an editable/development install:
 #   pip install -e ".[dev]"
 
-# 4. ingest the data (generation, demand, and spot prices)
+# 4. ingest the data (generation, demand, mapping, and spot prices)
 python -m ingest.generation               # most recent completed month
 python -m ingest.demand                   # grid demand by point of connection
+python -m ingest.mapping                  # POC → island/zone/region mapping
 python -m ingest.spot                     # latest final spot prices
 
 # 5. run the API (JSON status)
@@ -104,6 +106,7 @@ Or use the Makefile:
 make install      # venv + pip install
 make ingest       # load generation data
 make demand       # load grid demand data
+make mapping      # load POC → region mapping
 make spot         # load spot prices
 make test         # pytest
 make api          # FastAPI (--reload)
@@ -127,7 +130,7 @@ make dashboard    # Streamlit
 
 - [x] Demand (grid load) data from EMI
 - [x] CI (GitHub Actions) running the tests
-- [ ] Grid-zone / region mapping from EMI
+- [x] Grid-zone / region mapping from EMI
 - [ ] Live EM6 spot + carbon feed (currently auth-gated — see docs)
 - [ ] React frontend consuming the FastAPI contract
 - [ ] Time-series charts and node-level price maps

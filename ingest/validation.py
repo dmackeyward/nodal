@@ -12,7 +12,13 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Iterable, Mapping
 
-from ingest.config import CANONICAL_FUEL_CODES, FUEL_CODE_ALIASES, MAX_TRADING_PERIODS
+from ingest.config import (
+    CANONICAL_FUEL_CODES,
+    FUEL_CODE_ALIASES,
+    KNOWN_ISLANDS,
+    KNOWN_ZONES,
+    MAX_TRADING_PERIODS,
+)
 
 
 @dataclass(frozen=True)
@@ -184,7 +190,7 @@ def validate_generation_records(records: Iterable[Mapping]) -> ValidationReport:
 
 
 def validate_demand_records(records: Iterable[Mapping]) -> ValidationReport:
-    """Validate normalised demand (grid import) records.
+    """Validate normalised demand (grid offtake) records.
 
     Each record must have: trading_date (str), trading_period (int),
     kwh (float). Demand has no fuel dimension, but the same time-series
@@ -268,6 +274,46 @@ def validate_price_records(records: Iterable[Mapping]) -> ValidationReport:
                 "bad_price",
                 "Non-finite price value",
                 example=f"{rec.get('poc_code', '?')} TP{tp} = {price}",
+            )
+
+    return report
+
+
+def validate_poc_mapping(records: Iterable[Mapping]) -> ValidationReport:
+    """Validate normalised POC -> region mapping records.
+
+    Each record must have: poc_code (str), island (str), zone (str|None),
+    region (str|None). A missing island is an error (every supply point has
+    one); an unexpected island/zone is a warning (a new value may have been
+    introduced upstream).
+    """
+    report = ValidationReport()
+
+    for rec in records:
+        poc = rec["poc_code"]
+        island = rec["island"]
+        zone = rec["zone"]
+
+        if not poc:
+            report.add("error", "empty_poc", "POC code is empty")
+            continue
+
+        if not island:
+            report.add("error", "missing_island", f"No island for POC '{poc}'", example=poc)
+        elif island not in KNOWN_ISLANDS:
+            report.add(
+                "warning",
+                "unknown_island",
+                f"Island '{island}' not in {sorted(KNOWN_ISLANDS)}",
+                example=poc,
+            )
+
+        if zone and zone not in KNOWN_ZONES:
+            report.add(
+                "warning",
+                "unknown_zone",
+                f"Zone '{zone}' not in {sorted(KNOWN_ZONES)}",
+                example=poc,
             )
 
     return report

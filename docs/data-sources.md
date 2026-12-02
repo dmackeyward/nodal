@@ -83,23 +83,37 @@ Free, public, no API key. One file per day.
 - There is no "one" spot price: the price differs per node. `BEN2201` (Benmore)
   is used as the reference node for the status page's single-number readout.
 
-## 3. Electricity Authority EMI — grid import (demand)
+## 3. Electricity Authority EMI — grid export (demand/load)
 
-**Source:** `https://www.emi.ea.govt.nz/Wholesale/Datasets/Metered_data/Grid_import/{YYYYMM}_Grid_import.csv`
+**Source:** `https://www.emi.ea.govt.nz/Wholesale/Datasets/Metered_data/Grid_export/{YYYYMM}_Grid_export.csv`
 
 Free, public, no API key. One monthly file per `YYYYMM` — the demand/load
 counterpart to the generation dataset.
+
+### ⚠️ The import/export naming trap
+
+EMI names these datasets from the **grid's** perspective, which is the opposite
+of the intuitive reading:
+
+| Dataset       | Flow | Actually means                                   |
+| ------------- | ---- | ------------------------------------------------ |
+| `Grid_export` | `X`  | electricity **leaving the grid** → **demand**    |
+| `Grid_import` | `I`  | electricity **entering the grid** → generation   |
+
+This caught us in development: the first `demand` ingest used `Grid_import`,
+which turned out to be ~3.0 TWh of `Generation_Type = GG` (grid generation)
+masquerading as "demand". Demand is sourced from **`Grid_export`**.
 
 ### Format
 
 - **Wide CSV**, 58 columns: `POC, Nwk_Code, Generation_Type, Trader,
   Unit_Measure, Flow_Direction, Status, Trading_Date, TP1 … TP50`.
 - One row per **point of connection per day**, with half-hourly **kWh** values.
-- `Flow_Direction` is `I` (import) throughout; `Status` is `F` (final);
+- `Flow_Direction` is `X` (export) throughout; `Status` is `F` (final);
   `Unit_Measure` is `kWh`.
-- `Generation_Type` classifies the metering — observed values `GD`, `GG`, `GN`
-  (grid direct / grid generation / grid network) — and `Trader` is the
-  participant code (12 distinct in a recent month).
+- `Generation_Type` classifies the metering — `GN` (grid network, ~2.9 TWh/mo,
+  the bulk of consumer demand), `GD` (grid direct, e.g. Tiwai), `GG` (grid
+  generation, small).
 
 ### Quirks
 
@@ -109,7 +123,37 @@ counterpart to the generation dataset.
 - Same half-hourly / daylight-saving behaviour as generation (48/46/50 periods),
   so the demand validator reuses the shared period-count check.
 
-## 4. EM6 — live spot prices & carbon (JSON feed)
+## 4. Electricity Authority EMI — network supply points (NSP) table
+
+**Source:** `https://www.emi.ea.govt.nz/Wholesale/Datasets/MappingsAndGeospatial/NetworkSupplyPointsTable/{YYYYMMDD}_NetworkSupplyPointsTable.csv`
+
+Free, public, no API key. A daily snapshot mapping every network supply point
+(POC code) to its geography.
+
+### Format
+
+- Long CSV, 27 columns. The ones we use: `Current flag`, `POC code`,
+  `Network reporting region`, `Zone`, `Island`.
+- The natural key is the composite `NSP` (POC + network participant + …), so a
+  single `POC code` can span multiple rows. `ingest/mapping.py` collapses these
+  to one row per POC.
+
+### Quirks
+
+- **Island is unambiguous** (`NI`/`SI` for every current POC); it is the most
+  reliable aggregation level.
+- **Zone** is one of Transpower's 5 zones — `UNI`, `CNI`, `LNI`, `USI`, `LSI`.
+  A handful of POCs straddle zones (or have an empty zone); the ingest resolves
+  them deterministically ("prefer non-empty, then sorted-first").
+- **41 network reporting regions** (local lines companies, e.g. "Auckland
+  (Vector)"); more granular and more ambiguous than zone.
+- Coverage: generation maps 87/87. Demand maps 220/222 — only `BPD1101`
+  (~4.6 GWh) and `WAI0501` (0 GWh) are absent from the latest snapshot, so the
+  "Unknown" bucket is negligible (<0.2% of demand). Spot-price nodes are
+  *transmission* nodes (e.g. `BEN2201`), not supply points, so ~24 of 246 are
+  absent from this table — expected, not an error.
+
+## 5. EM6 — live spot prices & carbon (JSON feed)
 
 **Source:** `https://api.em6.co.nz/ords/em6/data_api`
 
@@ -128,5 +172,6 @@ counterpart to the generation dataset.
 - EMI datasets index: <https://www.emi.ea.govt.nz/Wholesale/Datasets>
 - EMI generation by plant: <https://www.emi.ea.govt.nz/Wholesale/Datasets/Generation/Generation_MD>
 - EMI final energy prices: <https://www.emi.ea.govt.nz/Wholesale/Datasets/DispatchAndPricing/FinalEnergyPrices>
-- EMI grid import (demand): <https://www.emi.ea.govt.nz/Wholesale/Datasets/Metered_data/Grid_import>
+- EMI grid export (demand): <https://www.emi.ea.govt.nz/Wholesale/Datasets/Metered_data/Grid_export>
+- EMI network supply points (NSP) table: <https://www.emi.ea.govt.nz/Wholesale/Datasets/MappingsAndGeospatial/NetworkSupplyPointsTable>
 - EM6 integration guide (PDF): <https://www.ems.co.nz/documents/810/Em6_API_Integration_Guide_1.19.pdf>

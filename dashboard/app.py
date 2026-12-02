@@ -86,6 +86,38 @@ if fuel_rows:
 else:
     st.info("No generation data yet — run `python -m ingest.generation` first.")
 
+st.subheader("Generation vs demand by island (MWh)")
+island_gen = {
+    r["island"]: r["mwh"]
+    for r in conn.execute(
+        """
+        SELECT COALESCE(m.island, 'Unknown') AS island, ROUND(SUM(g.kwh) / 1000.0, 0) AS mwh
+        FROM generation g LEFT JOIN poc_mapping m ON g.poc_code = m.poc_code
+        GROUP BY m.island
+        """
+    ).fetchall()
+}
+island_dem = {
+    r["island"]: r["mwh"]
+    for r in conn.execute(
+        """
+        SELECT COALESCE(m.island, 'Unknown') AS island, ROUND(SUM(d.kwh) / 1000.0, 0) AS mwh
+        FROM demand d LEFT JOIN poc_mapping m ON d.poc_code = m.poc_code
+        GROUP BY m.island
+        """
+    ).fetchall()
+}
+if island_gen or island_dem:
+    islands = sorted(set(island_gen) | set(island_dem))
+    table = "| Island | Generation (MWh) | Demand (MWh) |\n|---|---:|---:|\n"
+    table += "\n".join(
+        f"| {i} | {island_gen.get(i, 0):,.0f} | {island_dem.get(i, 0):,.0f} |"
+        for i in islands
+    )
+    st.markdown(table)
+else:
+    st.info("No region mapping yet — run `python -m ingest.mapping` first.")
+
 conn.close()
 
 st.caption(

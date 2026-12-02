@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS spot_price (
     UNIQUE (trading_date, trading_period, poc_code)
 );
 
--- Grid import (demand/load): one row per (point of connection, trading
+-- Grid offtake (demand/load): one row per (point of connection, trading
 -- period), kWh per period. `generation_type` (GD/GG/GN) and `trader` are
 -- preserved as informative metadata.
 CREATE TABLE IF NOT EXISTS demand (
@@ -71,6 +71,15 @@ CREATE TABLE IF NOT EXISTS demand (
     trader TEXT,
     kwh REAL NOT NULL,
     UNIQUE (trading_date, trading_period, poc_code, nwk_code)
+);
+
+-- Point-of-connection -> region mapping (from EMI's NSP table). One row per
+-- POC; island is authoritative, zone/region may be NULL for a few edge cases.
+CREATE TABLE IF NOT EXISTS poc_mapping (
+    poc_code TEXT PRIMARY KEY,
+    island TEXT,
+    zone TEXT,
+    region TEXT
 );
 
 -- Bookkeeping so the dashboard/API can show "last refresh" and "rows loaded".

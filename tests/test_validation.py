@@ -12,6 +12,7 @@ from ingest.validation import (
     unknown_fuel_codes,
     validate_demand_records,
     validate_generation_records,
+    validate_poc_mapping,
     validate_price_records,
 )
 
@@ -177,3 +178,32 @@ def test_demand_records_wrong_day_period_count_is_warning():
     report = validate_demand_records([_demand_record(trading_date="2026-08-15", tp=1)])
     assert report.ok
     assert any(i.code == "unexpected_period_count" for i in report.issues)
+
+
+# --- POC -> region mapping validation ----------------------------------------
+
+
+def _mapping_record(poc="BEN2201", island="SI", zone="USI", region="Waitaki (Network Waitaki)"):
+    return {"poc_code": poc, "island": island, "zone": zone, "region": region}
+
+
+def test_poc_mapping_valid_is_ok():
+    assert validate_poc_mapping([_mapping_record()]).ok
+
+
+def test_poc_mapping_missing_island_is_error():
+    report = validate_poc_mapping([_mapping_record(island=None)])
+    assert not report.ok
+    assert any(i.code == "missing_island" for i in report.issues)
+
+
+def test_poc_mapping_unknown_zone_is_warning():
+    report = validate_poc_mapping([_mapping_record(zone="XYZ")])
+    assert report.ok  # warnings do not block loading
+    assert any(i.code == "unknown_zone" for i in report.issues)
+
+
+def test_poc_mapping_empty_poc_is_error():
+    report = validate_poc_mapping([_mapping_record(poc="")])
+    assert not report.ok
+    assert any(i.code == "empty_poc" for i in report.issues)

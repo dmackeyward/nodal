@@ -1,9 +1,13 @@
-"""Ingest: EMI grid import (demand/load) CSV -> SQLite (long format).
+"""Ingest: EMI grid offtake (demand/load) CSV -> SQLite (long format).
 
 Downloads a monthly wide CSV (one row per point of connection per day,
 TP1..TP50 columns), normalises it to one row per (point, trading period),
 validates it, and loads it into SQLite. This is the "how much electricity is
-being drawn from the grid" counterpart to generation.
+being consumed" counterpart to generation.
+
+Note: demand comes from EMI's `Grid_export` dataset (Flow_Direction 'X').
+Despite the name, that is electricity *leaving the grid to consumers*;
+`Grid_import` is generation injected *into* the grid — see docs/data-sources.md.
 
 Usage (from the repository root):
 
@@ -74,13 +78,13 @@ def load(conn, records: list[dict]) -> None:
 
 
 def run(year: int, month: int, db_path: Path = DB_PATH) -> int:
-    # Like the generation file, EMI publishes grid-import data with ~1 month of
+    # Like the generation file, EMI publishes grid-export data with ~1 month of
     # lag. Walk back a few months so a default run lands on an available file.
     raw_path: Path | None = None
     url: str | None = None
     for _ in range(4):
         candidate_url = build_url(year, month)
-        candidate_path = RAW_DIR / f"{year:04d}{month:02d}_Grid_import.csv"
+        candidate_path = RAW_DIR / f"{year:04d}{month:02d}_Grid_export.csv"
         print(f"Downloading {candidate_url}")
         try:
             download(candidate_url, candidate_path)
@@ -93,7 +97,7 @@ def run(year: int, month: int, db_path: Path = DB_PATH) -> int:
         raw_path, url = candidate_path, candidate_url
         break
     else:
-        print("ERROR: no grid-import file found in the last 4 months.", file=sys.stderr)
+        print("ERROR: no grid-export file found in the last 4 months.", file=sys.stderr)
         return 1
 
     print(f"  -> {raw_path}")
@@ -131,7 +135,7 @@ def run(year: int, month: int, db_path: Path = DB_PATH) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Ingest EMI grid import (demand) data.")
+    parser = argparse.ArgumentParser(description="Ingest EMI grid export (demand) data.")
     parser.add_argument(
         "--month",
         help="Period as YYYY-MM (default: most recent completed month).",

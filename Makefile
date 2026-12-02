@@ -2,7 +2,7 @@
 # `make install` bootstraps a Python 3.11 venv and installs dependencies.
 PY := .venv/bin/python
 
-.PHONY: install dev ingest spot demand test api dashboard
+.PHONY: install dev ingest spot demand mapping test api dashboard
 
 install:
 	python3.11 -m venv .venv
@@ -22,6 +22,9 @@ spot:
 
 demand:
 	$(PY) -m ingest.demand
+
+mapping:
+	$(PY) -m ingest.mapping
 
 test:
 	$(PY) -m pytest -q

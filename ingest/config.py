@@ -28,10 +28,22 @@ GENERATION_URL_TEMPLATE = EMI_BASE + "/Generation/Generation_MD/{period}_Generat
 FINAL_PRICES_URL = EMI_BASE + "/DispatchAndPricing/FinalEnergyPrices"
 FINAL_PRICES_FILE_TEMPLATE = "{date}_FinalEnergyPrices.csv"
 
-# Grid import (demand/load) by point of connection: a WIDE csv, TP1..TP50
-# (kWh). `{period}` is formatted YYYYMM, e.g. 202610. This is the "how much
-# electricity is being drawn from the grid" counterpart to generation.
-DEMAND_URL_TEMPLATE = EMI_BASE + "/Metered_data/Grid_import/{period}_Grid_import.csv"
+# Grid offtake (demand/load) by point of connection: a WIDE csv, TP1..TP50
+# (kWh). `{period}` is formatted YYYYMM, e.g. 202610. NOTE: despite the name,
+# EMI's "Grid_export" (Flow_Direction 'X') is electricity *leaving the grid to
+# consumers* — i.e. demand — while "Grid_import" (Flow 'I') is generation
+# injected *into* the grid. See docs/data-sources.md.
+DEMAND_URL_TEMPLATE = EMI_BASE + "/Metered_data/Grid_export/{period}_Grid_export.csv"
+
+# Network supply points (NSP) table: maps every POC code to its island, zone,
+# and network reporting region. Published as a daily snapshot; `{date}` is
+# formatted YYYYMMDD, e.g. 20261201.
+NSP_URL = EMI_BASE + "/MappingsAndGeospatial/NetworkSupplyPointsTable"
+NSP_FILE_TEMPLATE = "{date}_NetworkSupplyPointsTable.csv"
+
+# Transpower's 5 grid zones, and the two islands.
+KNOWN_ZONES = {"UNI", "CNI", "LNI", "USI", "LSI"}
+KNOWN_ISLANDS = {"NI", "SI"}
 
 # --- Schema -----------------------------------------------------------------
 REQUIRED_GENERATION_COLUMNS = [
@@ -57,6 +69,14 @@ REQUIRED_DEMAND_COLUMNS = [
     "Generation_Type",
     "Trader",
     "Trading_Date",
+]
+
+REQUIRED_NSP_COLUMNS = [
+    "Current flag",
+    "POC code",
+    "Island",
+    "Zone",
+    "Network reporting region",
 ]
 
 # Generation_MD.csv always carries TP1..TP50. Only TP1..TP48 are populated on a

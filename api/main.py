@@ -59,6 +59,37 @@ def _latest_spot_price(conn: sqlite3.Connection) -> dict | None:
     }
 
 
+def _region_totals(conn: sqlite3.Connection, table: str) -> dict:
+    """Sum a kWh table by island and by zone via the POC->region mapping."""
+    island = {
+        r["island"]: r["mwh"]
+        for r in conn.execute(
+            f"""
+            SELECT COALESCE(m.island, 'Unknown') AS island,
+                   ROUND(SUM(t.kwh) / 1000.0, 1) AS mwh
+            FROM {table} t
+            LEFT JOIN poc_mapping m ON t.poc_code = m.poc_code
+            GROUP BY m.island
+            ORDER BY mwh DESC
+            """
+        )
+    }
+    zone = {
+        r["zone"]: r["mwh"]
+        for r in conn.execute(
+            f"""
+            SELECT COALESCE(m.zone, 'Unknown') AS zone,
+                   ROUND(SUM(t.kwh) / 1000.0, 1) AS mwh
+            FROM {table} t
+            LEFT JOIN poc_mapping m ON t.poc_code = m.poc_code
+            GROUP BY m.zone
+            ORDER BY mwh DESC
+            """
+        )
+    }
+    return {"by_island_mwh": island, "by_zone_mwh": zone}
+
+
 @app.get("/")
 def root() -> dict:
     return {
@@ -100,11 +131,13 @@ def status() -> dict:
                 **generation_meta,
                 "total_rows_in_db": total_rows,
                 "fuel_totals_mwh": fuel_totals,
+                **_region_totals(conn, "generation"),
             },
             "demand": {
                 **demand_meta,
                 "total_rows_in_db": demand_rows,
                 "total_mwh": demand_mwh,
+                **_region_totals(conn, "demand"),
             },
             "spot_price": {
                 **spot_meta,
